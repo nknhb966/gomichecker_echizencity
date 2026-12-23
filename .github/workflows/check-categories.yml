@@ -1,0 +1,51 @@
+name: オープンデータの区分チェック
+
+on:
+  schedule:
+    - cron: '17 21 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'csv/**'
+      - 'js/page1.js'
+      - 'scripts/check-categories.js'
+      - '.github/workflows/check-categories.yml'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: check-categories
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 対応表とのずれを調べる
+        run: node scripts/check-categories.js "$RUNNER_TEMP/report.md"
+
+      - name: Issueで知らせる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          TITLE: オープンデータと対応表にずれがあります
+        run: |
+          report="$RUNNER_TEMP/report.md"
+          number=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+
+          if [ ! -s "$report" ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "ずれが解消されたため、自動で閉じました。"
+            fi
+          elif [ -z "$number" ]; then
+            gh issue create --title "$TITLE" --body-file "$report" --assignee "$OWNER"
+          elif [ "$(gh issue view "$number" --json body --jq .body | tr -d '\r')" != "$(cat "$report")" ]; then
+            gh issue edit "$number" --body-file "$report"
+            gh issue comment "$number" --body "ずれの内容が変わったため、本文を更新しました。"
+          fi
