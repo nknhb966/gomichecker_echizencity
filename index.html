@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>越前市ゴミチェッカー</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script src="lib/leaflet/leaflet.js"></script>
+    <script src="js/common.js"></script>
+    <link rel="apple-touch-icon" href="image/gomi_icon.png"/>
+    <link rel="stylesheet" href="css/common.css">
+    <link rel="stylesheet" href="lib/leaflet/leaflet.css">
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-4EF614DK7R"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-4EF614DK7R');
+</script>
+</head>
+
+<body>
+    <header class="header">
+        <div class="titleContainer">
+            <img src="image/icon.png" alt="">
+            <div>越前市ゴミチェッカー</div>
+        </div>
+    </header>
+
+    <nav class="menu" id="menu" aria-label="メインメニュー">
+        <ul>
+            <li><a href="#page1" onclick="storeAndReloadPage('page1'); return false;"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>分別一覧</a></li>
+            <li><a href="#page2" onclick="storeAndReloadPage('page2'); return false;"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>カレンダー</a></li>
+            <li><a href="#page3" onclick="storeAndReloadPage('page3'); return false;"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17h.01"/></svg>クイズ</a></li>
+            <li><a href="#page4" onclick="storeAndReloadPage('page4'); return false;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>マップ</a></li>
+            <li><a href="#page5" onclick="storeAndReloadPage('page5'); return false;"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>アプリについて</a></li>
+        </ul>
+    </nav>
+
+    <!-- Page1 分別一覧 -->
+    <div class="content" id="page1">
+        <div class="container">
+            <div class="search-area">
+                <input type="search" id="searchBox" class="field" placeholder="品名で検索（例：アイロン）" aria-label="ごみの品名で検索" autocomplete="off">
+                <div id="categoryFilter" role="group" aria-label="区分で絞り込み"></div>
+                <p id="resultCount" role="status"></p>
+            </div>
+            <ul id="csvList"></ul>
+            <p id="listStatus" class="status">読み込み中です…</p>
+        </div>
+        <div id="modal">
+            <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modalName">
+                <div id="modalContent"></div>
+                <button type="button" id="closeModal" class="btn">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Page2 カレンダー -->
+    <div class="content" id="page2">
+        <div class="container">
+            <h1 id="section-title2" class="page-title">収集日カレンダー</h1>
+            <div class="select-container1">
+                <select id="selectValues" class="field" aria-label="町内"></select>
+                <button type="button" class="btn" onclick="resetLocalStorage()">リセット</button>
+            </div>
+            <div id="tableSet" class="set-container">
+                <div id="tableTitle"></div>
+                <div class="month-nav">
+                    <button type="button" class="btn" onclick="previousMonth()">前月</button>
+                    <label><select id="year" class="field" aria-label="年" onchange="generateAndAddTextCalendar()"></select>年</label>
+                    <label><select id="month" class="field" aria-label="月" onchange="generateAndAddTextCalendar()"></select>月</label>
+                    <button type="button" class="btn" onclick="nextMonth()">翌月</button>
+                    <button type="button" class="btn" onclick="thisMonth()">今月</button>
+                </div>
+                <table id="calendar"></table>
+                <div id="note" class="note"></div>
+                <div id="specialMessage"></div>
+            </div>
+            <p id="scheduleHint" class="status">町内を選ぶと、収集日が表示されます。</p>
+            <div id="scheduleError" class="status" role="alert" hidden>
+                <p>収集日の情報を取得できませんでした。通信状況を確認して、再読み込みしてください。</p>
+                <button type="button" id="scheduleRetry" class="btn" onclick="retryFetchCSV()">再読み込み</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Page3 ゴミチェッカークイズ -->
+    <div class="content" id="page3">
+        <div class="container">
+            <h1 id="section-title3" class="page-title">ゴミチェッカークイズ</h1>
+            <div id="load-screen" class="quiz-card">
+                <p>全10問。レベルが上がると選択肢が増えます。</p>
+                <div class="start-row">
+                <select id="levelSelect" class="field" aria-label="レベル">
+                    <option value="1">レベル 1</option>
+                    <option value="2">レベル 2</option>
+                    <option value="3">レベル 3</option>
+                    <option value="4">レベル 4</option>
+                    <option value="5">レベル 5</option>
+                </select>
+                <button type="button" class="btn btn-primary start-button" onclick="startQuiz()">スタート</button>
+                </div>
+            </div>
+
+            <div id="question-screen" class="question-screen quiz-card">
+                <div id="question"></div>
+            </div>
+
+            <div id="result-screen" class="result-screen quiz-card">
+                <div id="result" role="status"></div>
+                <div class="next-question">
+                    <button type="button" class="btn btn-primary" id="next-question-btn" onclick="nextQuestion()" disabled>次の問題へ</button>
+                </div>
+                <div class="show-result">
+                    <button type="button" class="btn btn-primary" id="show-result-btn" onclick="showResult()" disabled>結果を見る</button>
+                </div>
+            </div>
+
+            <div id="score-screen" class="result-screen quiz-card" style="display: none;">
+                <p id="score"></p>
+                <div class="starContainer" id="starContainer"></div>
+            </div>
+
+            <div id="level-scores" class="quiz-card" style="display: none;">
+                <h2>レベル別ハイスコア</h2>
+                <div id="level-score-1"></div>
+                <div class="starContainer" id="starContainer-1"></div>
+                <div id="level-score-2"></div>
+                <div class="starContainer" id="starContainer-2"></div>
+                <div id="level-score-3"></div>
+                <div class="starContainer" id="starContainer-3"></div>
+                <div id="level-score-4"></div>
+                <div class="starContainer" id="starContainer-4"></div>
+                <div id="level-score-5"></div>
+                <div class="starContainer" id="starContainer-5"></div>
+                <div id="end-screen">
+                    <button type="button" class="btn" id="reset-button" onclick="resetRecords()">スコアをリセット</button>
+                </div>
+            </div>
+
+            <div id="start-back-screen">
+                <button type="button" class="btn" id="start-back-button" onclick="storeAndReloadPage('page3')" disabled>スタートに戻る</button>
+            </div>
+
+        </div>
+        <canvas id="colorful-balls"></canvas>
+        <canvas id="monotone-balls"></canvas>
+        <canvas id="fireworks-canvas"></canvas>
+    </div>
+    
+
+    <!-- Page4 マップ -->
+    <div class="content" id="page4">
+        <div id="map-container">
+            <div id="map"></div>
+            <div id="mapNotice" role="status" hidden>
+                <p>清掃センターの位置情報を取得できませんでした。</p>
+                <a href="https://www.city.echizen.lg.jp/office/kankyounourin/051/gomirecycle/syuusyuubigai.html">清掃センターへのごみ持ち込み（市のサイト）</a>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Page5 ゴミチェッカーについて -->
+    <div class="content" id="page5">
+        <div class="container">
+            <h1 id="section-title5" class="page-title">越前市ゴミチェッカーについて</h1>
+            <h2 class="section">概要</h2>
+            <div>「越前市ゴミチェッカー」は、ゴミの分別方法や収集日程を簡単に確認できるWebアプリケーションです。越前市のオープンデータを活用しています。</div>
+            <h2 class="section">主な機能</h2>
+            <ul>
+                <li><strong>分別一覧</strong>: ゴミの分別方法を一覧で確認できます。検索機能で絞り込むことができます。</li>
+                <li><strong>カレンダー</strong>: ゴミ収集日をカレンダー形式で表示します。自分の町内を登録して、個別の収集日程を確認できます。年末年始の収集日は自治体にお問い合わせください。</li>
+                <li><strong>クイズ</strong>: ゴミの分別に関するクイズにより楽しみながら学ぶことができます。レベル別で知識を深めることができます。</li>
+                <li><strong>マップ</strong>: 清掃センターの場所を地図上で確認できます。</li>
+            </ul>
+
+            <h2 class="section">データソース</h2>
+            <div>このアプリは越前市のオープンデータを活用して、ゴミの分別情報や収集日程などのデータを提供しています。</div>
+            <div>越前市オープンデータサイト（GitHub）: <a href="https://github.com/echizencity/opendata">https://github.com/echizencity/opendata</a></div>
+            <div><a href="https://www.city.echizen.lg.jp/office/030/021/open-data-echizen.html">越前市オープンデータ</a>（<a href="https://creativecommons.org/licenses/by/2.1/jp/">CC BY 2.1 日本</a>）を加工して利用しています。</div>
+            <ul>
+                
+                <li>50音別ごみ分別表: <a href="https://echizencity.github.io/opendata/gomijp.csv">gomijp.csv</a></li>
+                <li>町別ごみ収集日: <a href="https://echizencity.github.io/opendata/gomisyusyubi.csv">gomisyusyubi.csv</a></li>
+                <li>施設情報: <a href="https://echizencity.github.io/opendata/01shisetsu.csv">01shisetsu.csv</a></li>
+            </ul>
+
+            <h2 class="section">使用技術</h2>
+            <div>このアプリはHTML、CSS、JavaScriptをベースに開発しました。また、クイズ機能を実装するためにCanvas要素を活用しています。</div>
+
+            <h2 class="section">クイズと花火アニメーション</h2>
+            <div>ランダムに表示される10問のクイズに挑戦し、正解した数に応じて花火アニメーションが表示されます。ただし、一部の端末のスペックによっては、アニメーションが滑らかに動かない場合がありますのでご了承ください。</div>
+
+            <h2 class="section">地図情報の提供元とライブラリ</h2>
+            <div>このアプリ内で使用している地図は、国土地理院が提供する<a href="https://maps.gsi.go.jp/development/ichiran.html">地図タイル</a>を活用しています。また、地図の表示にはオープンソースのJavaScriptライブラリである<a href="https://leafletjs.com/">Leaflet</a>を使用しています。</div>
+
+            <h2 class="section">本サイトの略表示</h2>
+            <div>分別一覧やクイズの一部では次の略表示を使用しています。</div>
+            <table id="csvTable" class="csvTable"></table>
+
+            <h2 class="section">開発者情報</h2>
+            <div>私たちは地域の課題を楽しく解決することを目的として活動しています。ご意見やご不明な点などがありましたら、以下の連絡先までお気軽にご連絡ください。</div>
+            <ul>
+                <li>開発者名: 越前市ぷらぷらぼ</li>
+                <li>越前市ぷらぷらぼ公式サイト: <a href="https://pulapulabo.jimdofree.com/">https://pulapulabo.jimdofree.com/</a></li>
+                <li>ゴミチェッカー公式サイト: <a href="http://www4.ttn.ne.jp/~flowerhana/gomiindex.html">http://www4.ttn.ne.jp/~flowerhana/</a></li>
+            </ul>
+
+            <h2 class="section">（外部サイト）ゴミに関する行政サイト</h2>
+            <ul>
+                <li><a href="https://www.city.echizen.lg.jp/office/kankyounourin/051/gomirecycle/dasikata-wakekata.html">ごみの分け方・出し方</a></li>
+                <li><a href="https://www.city.echizen.lg.jp/office/kankyounourin/051/gomirecycle/syuusyuubigai.html">清掃センターへのごみ持ち込み</a></li>
+                <li><a href="https://www.city.echizen.lg.jp/office/kankyounourin/051/zatsugamikyushutusakusen.html">雑がみの資源回収</a></li>
+                <li><a href="https://www.city.echizen.lg.jp/office/kankyounourin/051/kinzokudenkiseihinkaisyu.html">ストックヤードでの受入</a></li>
+                <li><a href="https://www.city.echizen.lg.jp/office/kankyounourin/051/gomirecycle/lifeline.html">ごみ収集中止のお知らせ</a></li>
+                <li><a href="tel:0778-22-5342">環境政策課へTEL</a></li>
+            </ul>
+
+        </div>
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,20 @@
+#mapNotice {
+  position: absolute;
+  top: 12px;
+  left: 60px;
+  right: 12px;
+  z-index: 1000;
+  max-width: 420px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background-color: var(--surface);
+  box-shadow: 0 2px 10px rgba(15, 30, 45, 0.25);
+  font-size: 14px;
+}
+
+#mapNotice p { margin: 0 0 4px; }
+
+.leaflet-popup-content { color: var(--text); font-size: 14px; }
+.leaflet-popup-content table { width: 100%; border-collapse: collapse; }
+.leaflet-popup-content td { padding: 6px 4px; border-top: 1px solid var(--line); }
+.nowrap td:nth-child(1) { color: var(--muted); white-space: nowrap; }
